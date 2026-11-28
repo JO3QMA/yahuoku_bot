@@ -44,6 +44,7 @@ Product 情報は **多段 Extraction パイプライン**（テキスト分類 
 | `SEARCH_MAX_RESULTS` | lookup 1 回あたりの検索結果上限 | `3` |
 | `SEARCH_FETCH_PAGES` | 本文取得する検索結果ページ数 | `2` |
 | `LOOKUP_CACHE_PATH` | lookup 結果キャッシュ JSON のパス（任意） | （空） |
+| `SEARXNG_SECRET` | Compose 上の SearXNG `server.secret_key`（推奨: `openssl rand -hex 32`） | Compose は未設定時のみ暫定値 |
 | `RQLITE_URL` | rqlite のベース URL | `http://localhost:4001` |
 | `ALLOWED_GUILDS` | 反応するサーバー ID（カンマ区切り、空=全許可） | （空） |
 | `ALLOWED_CHANNELS` | 反応するチャンネル ID（カンマ区切り、空=全許可） | （空） |
@@ -62,7 +63,7 @@ go run ./cmd/bot
 
 ### 3. Docker Compose（本番相当）
 
-`.env` に `DISCORD_TOKEN` と `OPENAI_API_KEY` を設定します。`ALLOWED_CHANNELS` は `compose.yaml` に例示値があります。
+`.env` に `DISCORD_TOKEN` と `OPENAI_API_KEY` を設定します。SearXNG を使う場合は `SEARXNG_SECRET` も設定してください（例: `openssl rand -hex 32`）。`ALLOWED_CHANNELS` は `compose.yaml` に例示値があります。
 
 ```bash
 make up

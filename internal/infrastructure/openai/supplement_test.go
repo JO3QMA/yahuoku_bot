@@ -104,7 +104,7 @@ func Test_runLookupSpec_withSearXNG_stubbed(t *testing.T) {
 		searcher: stubSearcher{results: []search.Result{{
 			Title: "R740", URL: srv.URL, Snippet: "Dell PowerEdge",
 		}}},
-		pageFetcher:      search.NewPageFetcher(0),
+		pageFetcher:      search.NewPageFetcherForTest(0),
 		searchFetchPages: 1,
 	}
 	api.stubChat = func(_ context.Context, model string, _ []chatMessage, _ *chatConfig) (*chatResponse, error) {
@@ -134,7 +134,7 @@ func Test_runLookupSpec_withSearXNG_stubbed(t *testing.T) {
 func Test_runLookupSpec_fallbackWhenSearXNGFails(t *testing.T) {
 	api := &apiClient{
 		searcher:         stubSearcher{err: errors.New("searxng down")},
-		pageFetcher:      search.NewPageFetcher(0),
+		pageFetcher:      search.NewPageFetcherForTest(0),
 		searchFetchPages: 1,
 	}
 	var usedAgent bool

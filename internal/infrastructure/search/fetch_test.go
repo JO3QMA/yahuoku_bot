@@ -33,7 +33,7 @@ func Test_PageFetcher_FetchPages(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	f := NewPageFetcher(0)
+	f := NewPageFetcherForTest(0)
 	f.maxTextPerPage = 100
 	pages := f.FetchPages(context.Background(), []string{srv.URL})
 	if len(pages) != 1 || pages[0].Err != nil {

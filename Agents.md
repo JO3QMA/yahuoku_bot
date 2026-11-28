@@ -57,6 +57,7 @@ AIエージェントがこのリポジトリで作業する際のコンテキス
 | 環境変数 | `SEARCH_MAX_RESULTS` | 任意。検索結果上限（未設定時 `3`） |
 | 環境変数 | `SEARCH_FETCH_PAGES` | 任意。本文取得ページ数（未設定時 `2`） |
 | 環境変数 | `LOOKUP_CACHE_PATH` | 任意。lookup キャッシュ JSON パス |
+| 環境変数 | `SEARXNG_SECRET` | Compose 用。SearXNG `secret_key`（推奨: `openssl rand -hex 32`） |
 | 環境変数 | `OPENAI_MAX_IMAGES` | 任意。Extraction に使う最大画像数（未設定時 `3`） |
 | 環境変数 | `OPENAI_MAX_SEARCH_CALLS` | 任意。1 Product あたりの最大検索回数（未設定時 `3`） |
 | 環境変数 | `OPENAI_PIPELINE_TIMEOUT_SEC` | 任意。多段 Extraction パイプラインのタイムアウト秒（未設定時 `45`） |

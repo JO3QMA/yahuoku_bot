@@ -21,23 +21,35 @@ const (
 )
 
 // PageFetcher は検索結果 URL から本文テキストを取得する。
+// 検索結果 URL は信頼できないため、SSRF 対策（スキーム制限・名前解決時の禁止アドレス・リダイレクト再検証）を行う。
 type PageFetcher struct {
-	httpClient     *http.Client
-	maxBytes       int64
-	maxTextPerPage int
-	maxEvidence    int
+	httpClient       *http.Client
+	maxBytes         int64
+	maxTextPerPage   int
+	maxEvidence      int
+	permitLoopback   bool
 }
 
-// NewPageFetcher は PageFetcher を生成する。
+// NewPageFetcher は本番用 PageFetcher を生成する（ループバック/プライベート宛先は拒否）。
 func NewPageFetcher(timeout time.Duration) *PageFetcher {
+	return newPageFetcher(timeout, false)
+}
+
+// NewPageFetcherForTest は httptest 等の 127.0.0.1 向け取得を許可する（テスト専用）。
+func NewPageFetcherForTest(timeout time.Duration) *PageFetcher {
+	return newPageFetcher(timeout, true)
+}
+
+func newPageFetcher(timeout time.Duration, permitLoopback bool) *PageFetcher {
 	if timeout <= 0 {
 		timeout = defaultFetchTimeout
 	}
 	return &PageFetcher{
-		httpClient:     &http.Client{Timeout: timeout},
-		maxBytes:       defaultMaxPageBytes,
-		maxTextPerPage: defaultMaxTextPerPage,
-		maxEvidence:    defaultMaxEvidence,
+		httpClient:       newSafeHTTPClient(timeout, permitLoopback),
+		maxBytes:         defaultMaxPageBytes,
+		maxTextPerPage:   defaultMaxTextPerPage,
+		maxEvidence:      defaultMaxEvidence,
+		permitLoopback:   permitLoopback,
 	}
 }
 
@@ -63,12 +75,15 @@ type FetchedPage struct {
 }
 
 func (f *PageFetcher) fetchOne(ctx context.Context, pageURL string) (string, error) {
+	if _, err := validateFetchURL(ctx, pageURL, f.permitLoopback); err != nil {
+		return "", err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("User-Agent", "yahuoku_bot/1.0 (+lookup_spec)")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,text/plain")
 
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
@@ -78,6 +93,9 @@ func (f *PageFetcher) fetchOne(ctx context.Context, pageURL string) (string, err
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("fetch status %d", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "" && !isAllowedContentType(ct) {
+		return "", fmt.Errorf("blocked: content type %q", ct)
 	}
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, f.maxBytes))
