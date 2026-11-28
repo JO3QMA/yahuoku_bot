@@ -1,0 +1,33 @@
+# Self-hosted SearXNG for Stage3 lookup_spec (internal Docker network only).
+use_default_settings: true
+
+server:
+  # Overridden at runtime via SEARXNG_SECRET in compose when set.
+  secret_key: "use-env-SEARXNG_SECRET"
+  limiter: false
+  bind_address: "0.0.0.0"
+  image_proxy: false
+
+search:
+  safe_search: 0
+  default_lang: "ja-JP"
+  formats:
+    - html
+    - json
+  languages:
+    - ja-JP
+    - ja
+    - en
+
+# General engines useful for Japanese product / part-number queries.
+engines:
+  - name: google
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: wikipedia
+    disabled: false
+  - name: google images
+    disabled: true

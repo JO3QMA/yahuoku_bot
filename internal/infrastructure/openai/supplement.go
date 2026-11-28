@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log"
 	"strings"
+
+	"jo3qma.com/yahoo_auctions_bot/internal/infrastructure/search"
 )
 
 func lookupSpecTool() tool {
@@ -64,10 +66,27 @@ func runLookupSpec(ctx context.Context, api *apiClient, opts Options, call toolC
 	if strings.TrimSpace(query) == "" {
 		return map[string]any{"error": "empty query"}
 	}
-	summary, err := api.lookupSpec(ctx, opts.AgentModel, query)
+
+	cacheKey := search.CacheKey(query, fieldKey)
+	if api.lookupCache != nil {
+		if summary, ok := api.lookupCache.Get(cacheKey); ok {
+			*searchCount++
+			*searchNotes = append(*searchNotes, fmt.Sprintf("[%s] %s", fieldKey, summary))
+			return map[string]any{
+				"summary":   summary,
+				"field_key": fieldKey,
+				"cached":    true,
+			}
+		}
+	}
+
+	summary, err := api.lookupSpec(ctx, opts.LookupModel, opts.AgentModel, query, fieldKey)
 	if err != nil {
 		log.Printf("[openai] lookup_spec search failed: %v", err)
 		return map[string]any{"error": err.Error()}
+	}
+	if api.lookupCache != nil {
+		api.lookupCache.Set(cacheKey, summary)
 	}
 	*searchCount++
 	*searchNotes = append(*searchNotes, fmt.Sprintf("[%s] %s", fieldKey, summary))

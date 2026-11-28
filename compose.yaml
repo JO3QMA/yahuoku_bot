@@ -9,6 +9,23 @@ services:
       - "4001"
     restart: unless-stopped
 
+  searxng:
+    image: searxng/searxng:2025.11.25-e89b904cc
+    volumes:
+      - ./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080/
+      - SEARXNG_SECRET=${SEARXNG_SECRET:-change-me-in-production}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
   discord-bot:
     image: ghcr.io/jo3qma/yahuoku_bot:latest
     environment:
@@ -18,16 +35,24 @@ services:
       - OPENAI_MODEL=${OPENAI_MODEL:-}
       - OPENAI_MODEL_VISION=${OPENAI_MODEL_VISION:-}
       - OPENAI_MODEL_AGENT=${OPENAI_MODEL_AGENT:-}
+      - OPENAI_MODEL_LOOKUP=${OPENAI_MODEL_LOOKUP:-}
       - OPENAI_MAX_IMAGES=${OPENAI_MAX_IMAGES:-3}
       - OPENAI_MAX_SEARCH_CALLS=${OPENAI_MAX_SEARCH_CALLS:-3}
       - OPENAI_PIPELINE_TIMEOUT_SEC=${OPENAI_PIPELINE_TIMEOUT_SEC:-45}
+      - SEARXNG_URL=${SEARXNG_URL:-http://searxng:8080}
+      - SEARCH_MAX_RESULTS=${SEARCH_MAX_RESULTS:-3}
+      - SEARCH_FETCH_PAGES=${SEARCH_FETCH_PAGES:-2}
+      - LOOKUP_CACHE_PATH=${LOOKUP_CACHE_PATH:-}
       - RQLITE_URL=${RQLITE_URL:-http://rqlite:4001}
       - ALLOWED_GUILDS=${ALLOWED_GUILDS:-}
       - ALLOWED_CHANNELS=${ALLOWED_CHANNELS:-1320456756605882408}
       - CHECK_INTERVAL_MINUTES=${CHECK_INTERVAL_MINUTES:-5}
       - POLL_DELAY_MS=${POLL_DELAY_MS:-2000}
     depends_on:
-      - rqlite
+      rqlite:
+        condition: service_started
+      searxng:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
