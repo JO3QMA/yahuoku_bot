@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"jo3qma.com/yahoo_auctions_bot/internal/infrastructure/search"
 )
 
 const maxResponseBytes = 16 << 20 // 16MB
@@ -88,9 +90,13 @@ type chatChoice struct {
 
 // apiClient は OpenAI 互換 Chat Completions API の HTTP クライアント。
 type apiClient struct {
-	baseURL    string
-	apiKey     string
-	httpClient *http.Client
+	baseURL            string
+	apiKey             string
+	httpClient         *http.Client
+	searcher           search.Searcher
+	pageFetcher        *search.PageFetcher
+	lookupCache        *search.LookupCache
+	searchFetchPages   int
 	// stubChat / stubLookup はテスト用。非 nil のとき実 API を呼ばない。
 	stubChat   func(context.Context, string, []chatMessage, *chatConfig) (*chatResponse, error)
 	stubLookup func(context.Context, string) (string, error)
@@ -224,13 +230,66 @@ func (a *apiClient) generateWithTools(ctx context.Context, model string, message
 	return a.chat(ctx, model, messages, cfg)
 }
 
-// lookupSpec は型番・固定仕様の補完情報をモデル自身の知識から取得する。
-// 旧 Gemini 実装の Google Search グラウンディングに相当する機能を、
-// 外部検索サービスに依存せず OpenAI 互換 API だけで実現する。
-func (a *apiClient) lookupSpec(ctx context.Context, model, query string) (string, error) {
+// lookupSpec は Web 検索（SearXNG）＋軽量モデル要約、またはモデル知識フォールバックで補完情報を取得する。
+func (a *apiClient) lookupSpec(ctx context.Context, lookupModel, agentModel, query, fieldKey string) (string, error) {
 	if a.stubLookup != nil {
 		return a.stubLookup(ctx, query)
 	}
+	if a.searcher != nil && a.pageFetcher != nil {
+		summary, err := a.lookupSpecWithSearch(ctx, lookupModel, query, fieldKey)
+		if err == nil {
+			return summary, nil
+		}
+		log.Printf("[openai] searxng lookup failed, falling back to model memory: %v", err)
+	}
+	return a.lookupSpecFromMemory(ctx, agentModel, query)
+}
+
+func (a *apiClient) lookupSpecWithSearch(ctx context.Context, lookupModel, query, fieldKey string) (string, error) {
+	results, err := a.searcher.Search(ctx, query)
+	if err != nil {
+		return "", err
+	}
+	if len(results) == 0 {
+		return "", fmt.Errorf("no search results")
+	}
+
+	urls := make([]string, 0, a.searchFetchPages)
+	for _, r := range results {
+		if len(urls) >= a.searchFetchPages {
+			break
+		}
+		urls = append(urls, r.URL)
+	}
+	pages := a.pageFetcher.FetchPages(ctx, urls)
+	evidence := search.BuildEvidence(results, pages)
+
+	var sourceLines strings.Builder
+	sourceLines.WriteString("\n\n参照URL:\n")
+	for _, r := range results {
+		sourceLines.WriteString("- ")
+		sourceLines.WriteString(r.URL)
+		sourceLines.WriteByte('\n')
+	}
+
+	prompt := strings.TrimSpace(`あなたは商品スペックの調査アシスタントです。次のWeb検索エビデンス**のみ**に基づき、クエリについて商品スペックの補完に使える事実だけを簡潔に日本語でまとめてください。
+型番同定と固定的仕様（例: ベイサイズ、対応CPU世代）のみを扱い、エビデンスに無い推測やBTO構成の推定はしないでください。
+要約の末尾に参照URLを必ず含めてください。`) +
+		"\n\nクエリ: " + query +
+		"\nfield_key: " + fieldKey +
+		"\n\n【検索エビデンス】\n" + evidence +
+		sourceLines.String()
+
+	messages := []chatMessage{{Role: "user", Content: prompt}}
+	resp, err := a.chat(ctx, lookupModel, messages, nil)
+	if err != nil {
+		return "", err
+	}
+	return extractTextFromResponse(resp)
+}
+
+// lookupSpecFromMemory は SearXNG 未設定時・障害時のフォールバック（旧挙動）。
+func (a *apiClient) lookupSpecFromMemory(ctx context.Context, model, query string) (string, error) {
 	prompt := "あなたは商品スペックの調査アシスタントです。次のクエリについて、商品スペックの補完に使える事実だけを簡潔に日本語でまとめてください。型番同定と固定的仕様（例: ベイサイズ、対応CPU世代）のみを扱い、推測やBTO構成の推定はしないでください。\n\nクエリ: " + query
 	messages := []chatMessage{{Role: "user", Content: prompt}}
 	resp, err := a.chat(ctx, model, messages, nil)

@@ -36,9 +36,15 @@ Product 情報は **多段 Extraction パイプライン**（テキスト分類 
 | `OPENAI_MODEL` | Stage1/4 用モデル | `gpt-4o-mini` |
 | `OPENAI_MODEL_VISION` | Stage2 画像解析用モデル | `gpt-4o` |
 | `OPENAI_MODEL_AGENT` | Stage3 エージェント補完用モデル | `gpt-4o` |
+| `OPENAI_MODEL_LOOKUP` | lookup_spec 要約用（軽量モデル） | `OPENAI_MODEL` と同じ |
 | `OPENAI_MAX_IMAGES` | 推論に使う最大画像数 | `3` |
 | `OPENAI_MAX_SEARCH_CALLS` | 1商品あたりの最大 Web 検索回数 | `3` |
 | `OPENAI_PIPELINE_TIMEOUT_SEC` | 多段推論パイプラインのタイムアウト（秒） | `45` |
+| `SEARXNG_URL` | 自前 SearXNG のベース URL（空=モデル知識フォールバックのみ） | Compose では `http://searxng:8080` |
+| `SEARCH_MAX_RESULTS` | lookup 1 回あたりの検索結果上限 | `3` |
+| `SEARCH_FETCH_PAGES` | 本文取得する検索結果ページ数 | `2` |
+| `LOOKUP_CACHE_PATH` | lookup 結果キャッシュ JSON のパス（任意） | （空） |
+| `SEARXNG_SECRET` | Compose 上の SearXNG `server.secret_key`（推奨: `openssl rand -hex 32`） | Compose は未設定時のみ暫定値 |
 | `RQLITE_URL` | rqlite のベース URL | `http://localhost:4001` |
 | `ALLOWED_GUILDS` | 反応するサーバー ID（カンマ区切り、空=全許可） | （空） |
 | `ALLOWED_CHANNELS` | 反応するチャンネル ID（カンマ区切り、空=全許可） | （空） |
@@ -57,7 +63,7 @@ go run ./cmd/bot
 
 ### 3. Docker Compose（本番相当）
 
-`.env` に `DISCORD_TOKEN` と `OPENAI_API_KEY` を設定します。`ALLOWED_CHANNELS` は `compose.yaml` に例示値があります。
+`.env` に `DISCORD_TOKEN` と `OPENAI_API_KEY` を設定します。SearXNG を使う場合は `SEARXNG_SECRET` も設定してください（例: `openssl rand -hex 32`）。`ALLOWED_CHANNELS` は `compose.yaml` に例示値があります。
 
 ```bash
 make up
@@ -65,7 +71,7 @@ make up
 docker compose up -d
 ```
 
-`compose.yaml` では **rqlite** と本 Bot の 2 サービスが定義されています。
+`compose.yaml` では **rqlite**・**searxng** と本 Bot の 3 サービスが定義されています（SearXNG はホストに公開しません）。
 
 ### 4. Git hooks（任意）
 

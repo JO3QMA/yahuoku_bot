@@ -6,6 +6,7 @@ require (
 	github.com/diamondburned/arikawa/v3 v3.6.0
 	github.com/jo3qma/sansai v1.2.0
 	github.com/rqlite/rqlite-go-http v0.0.0-20260215140853-e8b52e474e31
+	golang.org/x/net v0.40.0
 	golang.org/x/sync v0.17.0
 )
 

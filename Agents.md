@@ -28,7 +28,8 @@ AIエージェントがこのリポジトリで作業する際のコンテキス
 - **外部連携**
   - **yahoo_auctions API**: `API_ENDPOINT` の Connect RPC（`GetAuction`）。別リポジトリ `yahoo_auctions` が提供想定。
   - **protobuf**: `github.com/jo3qma/protobuf/gen/go` の生成コードを使用。APIの型・RPCはここに依存。
-  - **OpenAI 互換 API**（`internal/infrastructure/openai`）: タイトル・説明・商品画像から `product.Product` を多段 Extraction パイプラインで導出。不足 Field は Function Calling 経由で `lookup_spec` を実行し、モデルの知識から補完する。
+  - **OpenAI 互換 API**（`internal/infrastructure/openai`）: タイトル・説明・商品画像から `product.Product` を多段 Extraction パイプラインで導出。不足 Field は Function Calling 経由で `lookup_spec` を実行する（`SEARXNG_URL` 設定時は自前 SearXNG + 軽量モデル要約、未設定・障害時はモデル知識へフォールバック）。
+  - **SearXNG**（`internal/infrastructure/search`）: Stage3 `lookup_spec` 用の self-hosted Web 検索（Compose の `searxng` サービス）。
   - **Discord**: arikawa v3（Gateway、メッセージ、Embed送信）。
 
 ---
@@ -51,6 +52,12 @@ AIエージェントがこのリポジトリで作業する際のコンテキス
 | 環境変数 | `OPENAI_MODEL` | 任意。Stage1/4 用モデル（未設定時 `gpt-4o-mini`） |
 | 環境変数 | `OPENAI_MODEL_VISION` | 任意。Stage2 画像解析用（未設定時 `gpt-4o`） |
 | 環境変数 | `OPENAI_MODEL_AGENT` | 任意。Stage3 エージェント補完用（未設定時 `gpt-4o`） |
+| 環境変数 | `OPENAI_MODEL_LOOKUP` | 任意。lookup_spec 要約用（未設定時 `OPENAI_MODEL`） |
+| 環境変数 | `SEARXNG_URL` | 任意。SearXNG ベース URL（空=検索なしフォールバック） |
+| 環境変数 | `SEARCH_MAX_RESULTS` | 任意。検索結果上限（未設定時 `3`） |
+| 環境変数 | `SEARCH_FETCH_PAGES` | 任意。本文取得ページ数（未設定時 `2`） |
+| 環境変数 | `LOOKUP_CACHE_PATH` | 任意。lookup キャッシュ JSON パス |
+| 環境変数 | `SEARXNG_SECRET` | Compose 用。SearXNG `secret_key`（推奨: `openssl rand -hex 32`） |
 | 環境変数 | `OPENAI_MAX_IMAGES` | 任意。Extraction に使う最大画像数（未設定時 `3`） |
 | 環境変数 | `OPENAI_MAX_SEARCH_CALLS` | 任意。1 Product あたりの最大検索回数（未設定時 `3`） |
 | 環境変数 | `OPENAI_PIPELINE_TIMEOUT_SEC` | 任意。多段 Extraction パイプラインのタイムアウト秒（未設定時 `45`） |
